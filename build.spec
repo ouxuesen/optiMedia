@@ -1,16 +1,17 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller spec for OptiMedia (Windows / macOS / Linux)."""
 
+import sys
 from pathlib import Path
 
 from PyInstaller.building.api import COLLECT, EXE, PYZ
 from PyInstaller.building.build_main import Analysis
-from PyInstaller.building.osx import BUNDLE
 from PyInstaller.utils.hooks import collect_data_files
 
 block_cipher = None
 ROOT = Path(SPECPATH).resolve()
-ICON = ROOT / "assets" / "AppIcon.icns"
+ICON_ICNS = ROOT / "assets" / "AppIcon.icns"
+ICON_PNG = ROOT / "images" / "program_icon.png"
 IMAGES = ROOT / "images"
 
 # Bundled FFmpeg
@@ -20,7 +21,6 @@ for name in ("ffmpeg", "ffmpeg.exe", "ffprobe", "ffprobe.exe"):
     if candidate.is_file() or candidate.is_symlink():
         bin_files.append((str(candidate.resolve()), "bin"))
 
-# Gooey language / image resources + app branding images
 gooey_datas = collect_data_files("gooey")
 extra_datas = list(gooey_datas)
 if IMAGES.is_dir():
@@ -41,7 +41,6 @@ hiddenimports = [
     "PIL.ImageFont",
     "PIL.ImageOps",
     "wx.lib.buttons",
-    "wx.lib.agw.flatnotebook",
 ]
 
 a = Analysis(
@@ -62,6 +61,14 @@ a = Analysis(
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
+# GUI / .app：必须 windowed（console=False），否则 macOS 会设 LSBackgroundOnly，双击无界面
+# CLI 仍可用：终端执行 OptiMedia.app/Contents/MacOS/OptiMedia 或 dist/OptiMedia/OptiMedia
+icon_file = None
+if sys.platform == "darwin" and ICON_ICNS.is_file():
+    icon_file = str(ICON_ICNS)
+elif ICON_PNG.is_file():
+    icon_file = str(ICON_PNG)
+
 exe = EXE(
     pyz,
     a.scripts,
@@ -72,13 +79,13 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
-    console=True,  # keep console for CLI / JSON logs
+    console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=str(ICON) if ICON.is_file() else None,
+    icon=icon_file,
 )
 
 coll = COLLECT(
@@ -92,16 +99,21 @@ coll = COLLECT(
     name="OptiMedia",
 )
 
-# macOS .app bundle with branded icon
-app = BUNDLE(
-    coll,
-    name="OptiMedia.app",
-    icon=str(ICON) if ICON.is_file() else None,
-    bundle_identifier="com.internal.optimedia",
-    info_plist={
-        "CFBundleName": "OptiMedia",
-        "CFBundleDisplayName": "OptiMedia",
-        "CFBundleShortVersionString": "1.0.0",
-        "NSHighResolutionCapable": True,
-    },
-)
+# macOS .app only on Darwin
+if sys.platform == "darwin":
+    from PyInstaller.building.osx import BUNDLE
+
+    app = BUNDLE(
+        coll,
+        name="OptiMedia.app",
+        icon=str(ICON_ICNS) if ICON_ICNS.is_file() else None,
+        bundle_identifier="com.internal.optimedia",
+        info_plist={
+            "CFBundleName": "OptiMedia",
+            "CFBundleDisplayName": "OptiMedia",
+            "CFBundleShortVersionString": "1.0.0",
+            "NSHighResolutionCapable": True,
+            "LSBackgroundOnly": False,
+            "NSRequiresAquaSystemAppearance": False,
+        },
+    )
