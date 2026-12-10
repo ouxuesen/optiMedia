@@ -59,9 +59,6 @@ python main.py video ./clips -o ./output --action hls --height 480 --preset slow
 
 ## CI 三端打包
 
-推送仓库到 GitHub 后：
+仅推送 **`v*` 标签**时构建（例如 `git tag v1.0.1 && git push origin v1.0.1`）。
 
-1. Actions → **Build three platforms** → Run workflow
-2. 下载 Artifacts：`OptiMedia-macOS` / `OptiMedia-Windows` / `OptiMedia-Linux`
-
-推送 `v*` 标签时也会自动构建。
+完成后到 Actions 下载 Artifacts：`OptiMedia-macOS` / `OptiMedia-Windows`（Linux 暂未启用）。
