@@ -134,13 +134,14 @@ jobs:
           else
             cp -R dist/OptiMedia "artifact/${{ matrix.artifact }}/"
           fi
-          # 附带简短说明
+          # 使用说明放进压缩包根目录，方便直接打开
+          cp docs/使用说明.md "artifact/${{ matrix.artifact }}/使用说明.md"
           cat > "artifact/${{ matrix.artifact }}/README.txt" <<EOF
           OptiMedia (${{ matrix.name }})
           - macOS: 打开 OptiMedia.app；CLI 可用 OptiMedia-dir/OptiMedia
           - Windows: 运行 OptiMedia/OptiMedia.exe
           - Linux: 运行 OptiMedia/OptiMedia
-          详见仓库 docs/使用说明.md
+          - 完整说明见同目录「使用说明.md」
           EOF
           find "artifact/${{ matrix.artifact }}" -maxdepth 2 -type f | head -40
 

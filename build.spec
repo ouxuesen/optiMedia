@@ -13,6 +13,7 @@ ROOT = Path(SPECPATH).resolve()
 ICON_ICNS = ROOT / "assets" / "AppIcon.icns"
 ICON_PNG = ROOT / "images" / "program_icon.png"
 IMAGES = ROOT / "images"
+DOCS_USAGE = ROOT / "docs" / "使用说明.md"
 
 # Bundled FFmpeg
 bin_files = []
@@ -25,6 +26,9 @@ gooey_datas = collect_data_files("gooey")
 extra_datas = list(gooey_datas)
 if IMAGES.is_dir():
     extra_datas.append((str(IMAGES), "images"))
+# 随包附带使用说明（程序目录 / .app Resources 下 docs/）
+if DOCS_USAGE.is_file():
+    extra_datas.append((str(DOCS_USAGE), "docs"))
 
 hiddenimports = [
     "image_compress",

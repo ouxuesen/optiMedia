@@ -2,13 +2,44 @@
 
 from __future__ import annotations
 
+import sys
+
 import wx
 
 
-# Footer action buttons — all same size (以「开始」为基准)
-BTN_SIZE = (120, 40)
-# File chooser 「浏览」略小，避免抢底部操作区视觉
-CHOOSER_BTN_SIZE = (100, 32)
+def _is_windows() -> bool:
+    return sys.platform == "win32"
+
+
+def _footer_font_pt() -> int:
+    # Windows 默认字体偏大 + DPI 缩放，13pt 在固定高度里会裁切
+    return 11 if _is_windows() else 13
+
+
+def _tab_font_pt(kind: str) -> int:
+    if kind == "top":
+        return 12 if _is_windows() else 15
+    return 11 if _is_windows() else 13
+
+
+def _tab_pad(kind: str) -> tuple[int, int]:
+    if kind == "top":
+        return (24, 10) if _is_windows() else (36, 14)
+    return (16, 8) if _is_windows() else (24, 10)
+
+
+def _btn_size() -> tuple[int, int]:
+    # Windows 需更宽以容纳「取消/开始/编辑」等；高度也略增避免字被切
+    return (132, 36) if _is_windows() else (120, 40)
+
+
+def _chooser_btn_size() -> tuple[int, int]:
+    return (96, 30) if _is_windows() else (100, 32)
+
+
+# 兼容旧常量名（运行时按平台取值）
+BTN_SIZE = _btn_size()
+CHOOSER_BTN_SIZE = _chooser_btn_size()
 
 
 def apply_gui_theme() -> None:
@@ -58,7 +89,11 @@ def _patch_tab_styles() -> None:
         sizer.Add(self.notebook, 1, wx.EXPAND)
         self.SetSizer(sizer)
         self.Layout()
-        _style_native_notebook(self.notebook, point_size=15, pad=(36, 14))
+        _style_native_notebook(
+            self.notebook,
+            point_size=_tab_font_pt("top"),
+            pad=_tab_pad("top"),
+        )
 
     def group_layout(self):  # type: ignore[no-untyped-def]
         # Restore native Notebook for 输入/输出、压缩参数…
@@ -76,7 +111,11 @@ def _patch_tab_styles() -> None:
         _sizer.Add(self.notebook, 1, wx.EXPAND)
         self.SetSizer(_sizer)
         self.Layout()
-        _style_native_notebook(self.notebook, point_size=13, pad=(24, 10))
+        _style_native_notebook(
+            self.notebook,
+            point_size=_tab_font_pt("group"),
+            pad=_tab_pad("group"),
+        )
 
     Tabbar.layoutComponent = tabbar_layout  # type: ignore[method-assign]
     TabbedConfigPage.layoutComponent = group_layout  # type: ignore[method-assign]
@@ -210,20 +249,47 @@ def _patch_footer_buttons() -> None:
 
     def _same_font(btn: wx.Window) -> None:
         font = btn.GetFont()
-        font.SetPointSize(13)
+        font.SetPointSize(_footer_font_pt())
         font.SetWeight(wx.FONTWEIGHT_NORMAL)
         btn.SetFont(font)
+
+    def _fit_btn_size(btn: wx.Window, label: str) -> tuple[int, int]:
+        """按文字实测宽度定尺寸，避免 Windows DPI 下裁切。"""
+        base_w, base_h = _btn_size()
+        _same_font(btn)
+        try:
+            tw, th = btn.GetTextExtent(label or "开始")
+        except Exception:
+            tw, th = (base_w - 24, base_h - 12)
+        # 左右各留边；Windows GenButton 绘制边框更吃宽度
+        pad_x = 28 if _is_windows() else 24
+        pad_y = 14 if _is_windows() else 12
+        w = max(base_w, int(tw) + pad_x)
+        h = max(base_h, int(th) + pad_y)
+        return (w, h)
+
+    def _apply_btn_box(btn: wx.Window, size: tuple[int, int]) -> None:
+        btn.SetMinSize(size)
+        # Windows 不要强行 MaxSize=固定值，否则长文案（如「重新开始」）被裁
+        if not _is_windows():
+            btn.SetMaxSize(size)
+        btn.SetSize(size)
 
     def _button(self, label=None, style=None, event_id=-1):  # type: ignore[no-untyped-def]
         start_labels = {_("start"), "Start", "开始", "開始"}
         is_start = label in start_labels
+        text = label or ""
 
-        btn = GenButton(self, id=event_id, label=label or "", size=BTN_SIZE)
-        btn.SetMinSize(BTN_SIZE)
-        btn.SetMaxSize(BTN_SIZE)
-        btn.SetSize(BTN_SIZE)
-        btn.SetBezelWidth(1)
-        btn.SetUseFocusIndicator(False)
+        # Windows 用原生按钮文字渲染更稳；macOS 仍用 GenButton 才能可靠上色
+        if _is_windows():
+            btn = wx.Button(self, id=event_id, label=text)
+        else:
+            btn = GenButton(self, id=event_id, label=text, size=_btn_size())
+            btn.SetBezelWidth(1)
+            btn.SetUseFocusIndicator(False)
+
+        size = _fit_btn_size(btn, text)
+        _apply_btn_box(btn, size)
         _same_font(btn)
         if is_start:
             btn.SetBackgroundColour(wx.Colour(30, 136, 229))
@@ -234,7 +300,7 @@ def _patch_footer_buttons() -> None:
         return btn
 
     def _init_components(self):  # type: ignore[no-untyped-def]
-        self.SetMinSize((30, 72))
+        self.SetMinSize((30, 72 if not _is_windows() else 64))
         from gooey.gui import events
         from gooey.gui.lang.i18n import _
 
@@ -254,11 +320,14 @@ def _patch_footer_buttons() -> None:
             self.restart_button,
             self.edit_button,
         ]
+        # 统一为「最宽」按钮尺寸，视觉整齐且都能放下最长文案
+        max_w = max(b.GetMinSize()[0] for b in self.buttons)
+        max_h = max(b.GetMinSize()[1] for b in self.buttons)
+        uniform = (max_w, max_h)
         for b in self.buttons:
-            b.SetMinSize(BTN_SIZE)
-            b.SetMaxSize(BTN_SIZE)
-            b.SetSize(BTN_SIZE)
+            _apply_btn_box(b, uniform)
             _same_font(b)
+        self._optimedia_btn_box = uniform  # type: ignore[attr-defined]
         if self.buildSpec["disable_stop_button"]:
             self.stop_button.Enable(False)
 
@@ -300,10 +369,9 @@ def _patch_footer_buttons() -> None:
         self.SetSizer(v_sizer)
 
         def _lock_sizes(_evt=None):  # type: ignore[no-untyped-def]
+            box = getattr(self, "_optimedia_btn_box", _btn_size())
             for b in self.buttons:
-                b.SetMinSize(BTN_SIZE)
-                b.SetMaxSize(BTN_SIZE)
-                b.SetSize(BTN_SIZE)
+                _apply_btn_box(b, box)
             self.Layout()
 
         wx.CallAfter(_lock_sizes)
@@ -418,12 +486,27 @@ def _patch_chooser_ux() -> None:
             tc_kwargs["style"] = style | wx.TE_MULTILINE | wx.TE_RICH2 | wx.HSCROLL
 
         self.widget = TextInput(self, *args, **tc_kwargs)
+        chooser_size = _chooser_btn_size()
         self.button = wx.Button(self, label=button_label)
-        self.button.SetMinSize(CHOOSER_BTN_SIZE)
+        if _is_windows():
+            font = self.button.GetFont()
+            font.SetPointSize(10)
+            self.button.SetFont(font)
+            tw, th = self.button.GetTextExtent(button_label or "浏览")
+            chooser_size = (max(chooser_size[0], int(tw) + 24), max(chooser_size[1], int(th) + 10))
+        self.button.SetMinSize(chooser_size)
         self.button.Bind(wx.EVT_BUTTON, self.spawnDialog)
 
         self.clear_button = wx.Button(self, label="清空")
-        self.clear_button.SetMinSize(CHOOSER_BTN_SIZE)
+        if _is_windows():
+            font = self.clear_button.GetFont()
+            font.SetPointSize(10)
+            self.clear_button.SetFont(font)
+            tw, th = self.clear_button.GetTextExtent("清空")
+            clear_size = (max(chooser_size[0], int(tw) + 24), max(chooser_size[1], int(th) + 10))
+        else:
+            clear_size = chooser_size
+        self.clear_button.SetMinSize(clear_size)
         self.clear_button.Bind(wx.EVT_BUTTON, self._optimedia_on_clear)
 
         self.dropTarget = FileDrop(self.widget, self.dropHandler)
@@ -435,8 +518,7 @@ def _patch_chooser_ux() -> None:
     def chooser_layout(self):  # type: ignore[no-untyped-def]
         row = wx.BoxSizer(wx.HORIZONTAL)
         row.Add(self.widget, 1, wx.EXPAND)
-        self.button.SetMinSize(CHOOSER_BTN_SIZE)
-        self.clear_button.SetMinSize(CHOOSER_BTN_SIZE)
+        # 保持 init 时按文案量过的尺寸，勿再压回过小常量
         row.Add(self.button, 0, wx.LEFT | wx.ALIGN_CENTER_VERTICAL, 8)
         row.Add(self.clear_button, 0, wx.LEFT | wx.ALIGN_CENTER_VERTICAL, 6)
         wrap = wx.BoxSizer(wx.VERTICAL)
