@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
+.Python
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+credentials.json
+*.pem
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Project runtime / temp
+output/
+.tmp/
+*.log
+
+# PyInstaller
+*.spec.bak
+*.manifest
+warn-*.txt
+xref-*.html
+
+# Bundled FFmpeg binaries (keep README only)
+bin/ffmpeg
+bin/ffmpeg.exe
+bin/ffprobe
+bin/ffprobe.exe
+!bin/README.md
+
+# Local icon work intermediates (keep final assets)
+assets/AppIcon.iconset/
