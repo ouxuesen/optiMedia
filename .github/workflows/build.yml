@@ -37,10 +37,10 @@ jobs:
           - name: Windows
             os: windows-latest
             artifact: OptiMedia-Windows
-          # ubuntu-22.04：wxPython 官方 Linux wheel 更齐
-          - name: Linux
-            os: ubuntu-22.04
-            artifact: OptiMedia-Linux
+          # # 暂不构建 Linux（wxPython apt 依赖易冲突，后续再开）
+          # - name: Linux
+          #   os: ubuntu-22.04
+          #   artifact: OptiMedia-Linux
 
     steps:
       - name: Checkout
@@ -163,4 +163,4 @@ jobs:
           echo "三端构建任务已结束。请到本 workflow 的 Artifacts 下载："
           echo "  - OptiMedia-macOS"
           echo "  - OptiMedia-Windows"
-          echo "  - OptiMedia-Linux"
+          # echo "  - OptiMedia-Linux"
