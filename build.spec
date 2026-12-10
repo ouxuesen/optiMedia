@@ -15,9 +15,9 @@ ICON_PNG = ROOT / "images" / "program_icon.png"
 IMAGES = ROOT / "images"
 DOCS_USAGE = ROOT / "docs" / "使用说明.md"
 
-# Bundled FFmpeg
+# Bundled FFmpeg only（不打包 ffprobe；探测逻辑会回退到 ffmpeg）
 bin_files = []
-for name in ("ffmpeg", "ffmpeg.exe", "ffprobe", "ffprobe.exe"):
+for name in ("ffmpeg", "ffmpeg.exe"):
     candidate = ROOT / "bin" / name
     if candidate.is_file() or candidate.is_symlink():
         bin_files.append((str(candidate.resolve()), "bin"))

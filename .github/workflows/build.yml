@@ -74,7 +74,6 @@ jobs:
           brew install ffmpeg
           mkdir -p bin
           ln -sf "$(which ffmpeg)" bin/ffmpeg
-          ln -sf "$(which ffprobe)" bin/ffprobe || true
           ls -la bin/
           ./bin/ffmpeg -version | head -1
 
@@ -88,9 +87,7 @@ jobs:
           Invoke-WebRequest -Uri $url -OutFile $zip
           Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP/ffmpeg-win" -Force
           $ffmpeg = Get-ChildItem -Path "$env:RUNNER_TEMP/ffmpeg-win" -Recurse -Filter ffmpeg.exe | Select-Object -First 1
-          $ffprobe = Get-ChildItem -Path "$env:RUNNER_TEMP/ffmpeg-win" -Recurse -Filter ffprobe.exe | Select-Object -First 1
           Copy-Item $ffmpeg.FullName bin/ffmpeg.exe
-          if ($ffprobe) { Copy-Item $ffprobe.FullName bin/ffprobe.exe }
           Get-ChildItem bin
           .\bin\ffmpeg.exe -version | Select-Object -First 1
 
@@ -103,8 +100,7 @@ jobs:
           mkdir -p /tmp/ffmpeg-linux
           tar -xJf /tmp/ffmpeg.tgz -C /tmp/ffmpeg-linux --strip-components=1
           cp /tmp/ffmpeg-linux/ffmpeg bin/ffmpeg
-          cp /tmp/ffmpeg-linux/ffprobe bin/ffprobe || true
-          chmod +x bin/ffmpeg bin/ffprobe || true
+          chmod +x bin/ffmpeg
           ls -la bin/
           ./bin/ffmpeg -version | head -1
 
@@ -116,9 +112,8 @@ jobs:
         run: |
           mkdir -p "artifact/${{ matrix.artifact }}"
           if [[ "${{ runner.os }}" == "macOS" ]]; then
-            # 分发 .app + 目录版（CLI 方便）
-            cp -R dist/OptiMedia.app "artifact/${{ matrix.artifact }}/" || true
-            cp -R dist/OptiMedia "artifact/${{ matrix.artifact }}/OptiMedia-dir" || true
+            # 只分发 .app（体积约为目录版一半）
+            cp -R dist/OptiMedia.app "artifact/${{ matrix.artifact }}/"
           else
             cp -R dist/OptiMedia "artifact/${{ matrix.artifact }}/"
           fi
@@ -126,7 +121,7 @@ jobs:
           cp docs/使用说明.md "artifact/${{ matrix.artifact }}/使用说明.md"
           cat > "artifact/${{ matrix.artifact }}/README.txt" <<EOF
           OptiMedia (${{ matrix.name }})
-          - macOS: 打开 OptiMedia.app；CLI 可用 OptiMedia-dir/OptiMedia
+          - macOS: 打开 OptiMedia.app
           - Windows: 运行 OptiMedia/OptiMedia.exe
           - Linux: 运行 OptiMedia/OptiMedia
           - 完整说明见同目录「使用说明.md」
