@@ -1,23 +1,11 @@
 # OptiMedia — 一次 CI 打出 macOS / Windows / Linux 三端产物
 name: Build three platforms
 
+# 仅推送 v* 标签时构建（如 v1.0.0）；改 workflow 本身不会自动跑
 on:
-  workflow_dispatch:
   push:
     tags:
       - "v*"
-    branches:
-      - main
-    paths:
-      - ".github/workflows/build.yml"
-  pull_request:
-    paths:
-      - "**.py"
-      - "build.spec"
-      - "requirements.txt"
-      - "images/**"
-      - "assets/**"
-      - ".github/workflows/build.yml"
 
 concurrency:
   group: build-${{ github.ref }}
